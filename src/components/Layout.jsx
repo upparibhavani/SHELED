@@ -25,11 +25,15 @@ const NAV_ITEMS = [
 ];
 
 export default function Layout({ children, activeJourney, onOpenSos }) {
-  const { session, health, terminateSession } = useAuth();
+  const { session, checkInDefaults, health, terminateSession } = useAuth();
   const location = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const emailWarning = health?.integrations?.emailWarning;
+  const intervalLabel =
+    (checkInDefaults?.intervalSeconds || 10) < 60
+      ? `${checkInDefaults?.intervalSeconds || 10}s Safety Check-in`
+      : `${Math.round((checkInDefaults?.intervalSeconds || 300) / 60)}-Minute Check-in`;
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col lg:flex-row">
@@ -40,7 +44,7 @@ export default function Layout({ children, activeJourney, onOpenSos }) {
           </div>
           <div>
             <div className="text-lg font-extrabold tracking-wide text-white">SHEILD</div>
-            <div className="text-[11px] text-slate-400">5-Minute Safety Check-in</div>
+            <div className="text-[11px] text-slate-400">{intervalLabel}</div>
           </div>
         </div>
 

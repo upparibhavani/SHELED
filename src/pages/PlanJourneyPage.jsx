@@ -186,7 +186,7 @@ export default function PlanJourneyPage({ onJourneyStarted }) {
       <div>
         <h1 className="text-2xl font-extrabold text-slate-900">Plan Journey &amp; Compare Routes</h1>
         <p className="text-sm text-slate-600">
-          Analyze alternative routes and start a {Math.round((checkInDefaults?.intervalSeconds || 300) / 60)}-minute monitored journey.
+          Analyze alternative routes and start a {checkInDefaults?.intervalSeconds || 10}-second monitored journey.
         </p>
       </div>
 

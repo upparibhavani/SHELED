@@ -79,7 +79,10 @@ export default function DashboardPage({ activeJourney, setActiveJourney, onOpenS
         : { label: 'ACTIVE JOURNEY', cls: 'bg-emerald-100 text-emerald-800 border-emerald-300' }
     : { label: 'STANDBY — NO ACTIVE JOURNEY', cls: 'bg-slate-100 text-slate-700 border-slate-200' };
 
-  const intervalMinutes = Math.round((checkInDefaults?.intervalSeconds || 300) / 60);
+  const intervalSec = checkInDefaults?.intervalSeconds || 10;
+  const intervalLabel = intervalSec < 60 ? `${intervalSec} seconds` : `${Math.round(intervalSec / 60)} minutes`;
+  const intervalShort = intervalSec < 60 ? `${intervalSec}s` : `${Math.round(intervalSec / 60)}m`;
+  const buttonIntervalLabel = intervalSec < 60 ? `${intervalSec}-Second` : `${Math.round(intervalSec / 60)}-Minute`;
 
   return (
     <div className="space-y-6">
@@ -92,10 +95,10 @@ export default function DashboardPage({ activeJourney, setActiveJourney, onOpenS
               <span className="font-mono">{session?.id?.slice(0, 12)}…</span>
             </div>
             <h1 className="text-2xl font-extrabold tracking-tight">
-              SHEILD 5-Minute Safety Confirmation
+              SHEILD Safety Confirmation ({intervalShort})
             </h1>
             <p className="text-sm text-slate-300 max-w-2xl">
-              Confirm you are safe every {intervalMinutes} minutes. If a check-in is missed and the{' '}
+              Confirm you are safe every {intervalLabel}. If a check-in is missed and the{' '}
               {checkInDefaults?.gracePeriodSeconds || 60}-second grace period expires, the backend automatically alerts the configured emergency recipient.
             </p>
           </div>
@@ -118,7 +121,7 @@ export default function DashboardPage({ activeJourney, setActiveJourney, onOpenS
                   className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-5 py-3 text-sm font-extrabold text-slate-950 hover:bg-emerald-400 disabled:opacity-50"
                 >
                   <Clock className="h-4 w-4" />
-                  {quickStarting ? 'Starting...' : 'Start 5-Minute Safety Check-in'}
+                  {quickStarting ? 'Starting...' : `Start ${buttonIntervalLabel} Safety Check-in`}
                 </button>
                 <Link
                   to="/plan"
@@ -158,7 +161,7 @@ export default function DashboardPage({ activeJourney, setActiveJourney, onOpenS
         <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
           <div className="text-xs font-semibold text-slate-500">Check-in Interval</div>
           <div className="mt-1 text-2xl font-extrabold text-slate-900">
-            {checkInDefaults?.intervalSeconds || 300}s ({intervalMinutes}m)
+            {intervalSec}s ({intervalShort})
           </div>
         </div>
 

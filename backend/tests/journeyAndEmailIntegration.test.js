@@ -18,6 +18,8 @@ describe('Five-Minute Safety Check-in, Escalation & Fixed-Recipient Email Tests'
     config.smtp.isConfigured = false;
     config.smtp.testMode = true;
     config.safetyAlertEmail = 'safety-alerts@sheild.local';
+    config.checkIn.intervalSeconds = 300;
+    config.checkIn.gracePeriodSeconds = 60;
     app = createApp();
   });
 

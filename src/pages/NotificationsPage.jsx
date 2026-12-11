@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Bell, MailCheck, RefreshCw, Send } from 'lucide-react';
+import { AlertTriangle, Bell, MailCheck, RefreshCw, Send } from 'lucide-react';
 import { apiRequest } from '../api/client';
 
 export default function NotificationsPage() {
   const [notifications, setNotifications] = useState([]);
+  const [capturedEmails, setCapturedEmails] = useState([]);
   const [serviceStatus, setServiceStatus] = useState(null);
   const [loading, setLoading] = useState(true);
   const [sendingTest, setSendingTest] = useState(false);
@@ -11,9 +12,17 @@ export default function NotificationsPage() {
 
   const loadNotifications = useCallback(async () => {
     try {
-      const res = await apiRequest('/notifications?limit=30');
-      setNotifications(res.notifications || []);
-      setServiceStatus(res.emailServiceStatus || null);
+      const [notifRes, capRes] = await Promise.allSettled([
+        apiRequest('/notifications?limit=30'),
+        apiRequest('/notifications/test-captured'),
+      ]);
+      if (notifRes.status === 'fulfilled') {
+        setNotifications(notifRes.value.notifications || []);
+        setServiceStatus(notifRes.value.emailServiceStatus || null);
+      }
+      if (capRes.status === 'fulfilled') {
+        setCapturedEmails(capRes.value.emails || []);
+      }
     } finally {
       setLoading(false);
     }
@@ -30,13 +39,20 @@ export default function NotificationsPage() {
     setTestResult(null);
     try {
       const res = await apiRequest('/notifications/test-email', { method: 'POST' });
-      setTestResult({
-        ok: res.ok,
-        text: `Test email SENT (${res.serviceStatus?.mode}) to ${res.notification?.recipientEmail}.`,
-      });
+      if (res.deliveredExternally) {
+        setTestResult({
+          tone: 'success',
+          text: `Real SMTP email accepted for delivery to ${res.notification?.recipientEmail}. Check your inbox (and spam folder).`,
+        });
+      } else {
+        setTestResult({
+          tone: 'warning',
+          text: `Captured locally ONLY (EMAIL_TEST_MODE=true) — NO real email was sent to ${res.notification?.recipientEmail}'s inbox because SMTP credentials are not configured in .env.`,
+        });
+      }
     } catch (err) {
       setTestResult({
-        ok: false,
+        tone: 'error',
         text: err.message || 'Test email delivery failed.',
       });
     } finally {
@@ -81,30 +97,61 @@ export default function NotificationsPage() {
 
       {serviceStatus && (
         <div
-          className={`rounded-2xl border p-4 text-xs space-y-1 ${
+          className={`rounded-2xl border p-4 text-xs space-y-2 ${
             serviceStatus.mode === 'smtp'
               ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
               : 'border-amber-200 bg-amber-50 text-amber-900'
           }`}
         >
           <div className="flex items-center gap-2 font-bold">
-            <MailCheck className="h-4 w-4" />
+            {serviceStatus.mode === 'smtp' ? (
+              <MailCheck className="h-4 w-4" />
+            ) : (
+              <AlertTriangle className="h-4 w-4" />
+            )}
             Transport Mode: {serviceStatus.mode.toUpperCase()} • Target Recipient:{' '}
             {serviceStatus.recipientEmail || 'NOT SET (SAFETY_ALERT_EMAIL)'}
           </div>
           {serviceStatus.warning && <p>{serviceStatus.warning}</p>}
+          {serviceStatus.mode !== 'smtp' && (
+            <div className="rounded-xl bg-white/80 border border-amber-200 p-3 text-[11px] font-mono text-slate-800">
+              To send real Gmail alerts, set in .env and restart backend:<br />
+              SMTP_HOST=smtp.gmail.com | SMTP_PORT=465 | SMTP_SECURE=true | SMTP_USER=&lt;sender-gmail&gt; | SMTP_PASS=&lt;16-char-app-password&gt; | EMAIL_TEST_MODE=false
+            </div>
+          )}
         </div>
       )}
 
       {testResult && (
         <div
           className={`rounded-xl border p-3 text-xs font-semibold ${
-            testResult.ok
+            testResult.tone === 'success'
               ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-              : 'border-red-200 bg-red-50 text-red-800'
+              : testResult.tone === 'warning'
+                ? 'border-amber-300 bg-amber-50 text-amber-900'
+                : 'border-red-200 bg-red-50 text-red-800'
           }`}
         >
           {testResult.text}
+        </div>
+      )}
+
+      {serviceStatus?.mode === 'test-capture' && capturedEmails.length > 0 && (
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-3">
+          <h2 className="text-sm font-bold text-slate-900">
+            Local Test-Capture Preview ({capturedEmails.length})
+          </h2>
+          <div className="space-y-2 max-h-64 overflow-y-auto">
+            {capturedEmails.slice().reverse().map((mail, idx) => (
+              <div key={idx} className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs space-y-1">
+                <div className="font-bold text-slate-900">{mail.subject}</div>
+                <div className="text-slate-600">To: {mail.to} • Captured: {new Date(mail.capturedAt).toLocaleString()}</div>
+                <pre className="whitespace-pre-wrap text-[11px] text-slate-700 bg-white p-2 rounded border border-slate-100 mt-1">
+                  {mail.text}
+                </pre>
+              </div>
+            ))}
+          </div>
         </div>
       )}
 
