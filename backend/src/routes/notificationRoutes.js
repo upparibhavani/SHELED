@@ -83,8 +83,14 @@ router.post(
   asyncHandler(async (req, res) => {
     const result = await sendTestEmail({ session: req.safetySession });
     const delivered = result.notification?.status === 'SENT';
+    const captured =
+      result.serviceStatus?.mode === 'test-capture'
+        ? getCapturedTestEmails().slice(-1)[0] || null
+        : null;
     res.status(delivered ? 200 : 503).json({
       ok: delivered,
+      deliveredExternally: Boolean(result.serviceStatus?.deliveredExternally),
+      capturedPreview: captured,
       ...result,
     });
   })

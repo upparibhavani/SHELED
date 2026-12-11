@@ -38,10 +38,11 @@ export function getEmailServiceStatus(cfg = config) {
     };
   }
 
-  if (cfg.smtp.isConfigured) {
+  if (cfg.smtp.isConfigured && !cfg.smtp.testMode) {
     return {
       ready: true,
       mode: 'smtp',
+      deliveredExternally: true,
       recipientEmail: cfg.safetyAlertEmail,
       host: cfg.smtp.host,
       port: cfg.smtp.port,
@@ -54,17 +55,20 @@ export function getEmailServiceStatus(cfg = config) {
     return {
       ready: true,
       mode: 'test-capture',
+      deliveredExternally: false,
       recipientEmail: cfg.safetyAlertEmail,
       host: 'local-mail-capture',
       port: null,
       from: cfg.smtp.from,
-      warning: 'EMAIL_TEST_MODE is enabled: alerts are captured locally and NOT sent over external SMTP.',
+      warning:
+        'EMAIL_TEST_MODE=true: emails are captured locally in memory and are NOT sent to your real inbox. Configure SMTP_HOST, SMTP_USER, SMTP_PASS and set EMAIL_TEST_MODE=false in .env to send real emails.',
     };
   }
 
   return {
     ready: false,
     mode: 'unconfigured',
+    deliveredExternally: false,
     recipientEmail: cfg.safetyAlertEmail,
     host: null,
     port: null,
@@ -76,7 +80,7 @@ export function getEmailServiceStatus(cfg = config) {
 export function buildTransporter({ cfg = config, customTransport = null } = {}) {
   if (customTransport) return customTransport;
 
-  if (cfg.smtp.isConfigured) {
+  if (cfg.smtp.isConfigured && !cfg.smtp.testMode) {
     return nodemailer.createTransport({
       host: cfg.smtp.host,
       port: cfg.smtp.port,

@@ -85,7 +85,7 @@ describe('SHEILD Frontend — Anonymous Session & 5-Minute Safety Check-in', () 
     );
 
     await waitFor(() => {
-      expect(screen.getByText(/SHEILD 5-Minute Safety Confirmation/i)).toBeInTheDocument();
+      expect(screen.getByText(/SHEILD Safety Confirmation \(5m\)/i)).toBeInTheDocument();
     });
     expect(screen.getByRole('button', { name: /Start 5-Minute Safety Check-in/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Emergency SOS/i })).toBeInTheDocument();

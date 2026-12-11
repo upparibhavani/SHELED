@@ -219,7 +219,7 @@ export default function LiveJourneyPage({
       setActiveJourney(res.journey);
       setFeedback({
         type: 'success',
-        text: 'Server confirmed safety check-in. Your 5-minute countdown has been reset.',
+        text: `Server confirmed safety check-in. Countdown reset (${activeJourney.checkInIntervalSeconds || 10}s).`,
       });
     } catch (err) {
       setFeedback({
