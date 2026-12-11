@@ -1,0 +1,345 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum SessionStatus {
+  ACTIVE
+  TERMINATED
+  EXPIRED
+}
+
+enum JourneyStatus {
+  ACTIVE
+  CHECK_IN_PENDING
+  ALERT_TRIGGERED
+  COMPLETED
+  CANCELLED
+}
+
+enum TravelMode {
+  WALKING
+  DRIVING
+  TWO_WHEELER
+}
+
+enum LocationSource {
+  GPS
+  MANUAL
+  FALLBACK
+}
+
+enum RiskClassification {
+  GREEN
+  YELLOW
+  RED
+  UNKNOWN
+}
+
+enum IncidentCategory {
+  HARASSMENT
+  STALKING
+  SUSPICIOUS_ACTIVITY
+  POOR_STREET_LIGHTING
+  UNSAFE_ISOLATED_ROAD
+  ASSAULT
+  OTHER
+}
+
+enum VerificationStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+enum CheckInStatus {
+  CONFIRMED
+  MISSED
+}
+
+enum AlertTriggerType {
+  MISSED_CHECK_IN
+  MANUAL_SOS
+}
+
+enum AlertStatus {
+  ACTIVE
+  RESOLVED
+  CANCELLED
+}
+
+enum NotificationStatus {
+  PENDING
+  RETRYING
+  SENT
+  FAILED
+}
+
+enum DeliveryAttemptStatus {
+  SENT
+  FAILED
+}
+
+enum ActorType {
+  SESSION
+  SYSTEM
+}
+
+model SafetySession {
+  id             String        @id @default(cuid())
+  sessionTokenId String        @unique
+  status         SessionStatus @default(ACTIVE)
+  userAgent      String?
+  ipAddress      String?
+  expiresAt      DateTime
+  terminatedAt   DateTime?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  journeys        Journey[]
+  checkIns        SafetyCheckIn[]
+  emergencyAlerts EmergencyAlert[]
+  notifications   Notification[]
+  incidents       SafetyIncident[] @relation("IncidentReporter")
+  auditLogs       AuditLog[]
+
+  @@index([status, expiresAt])
+}
+
+model Journey {
+  id                     String        @id @default(cuid())
+  sessionId              String
+  originLabel            String        @default("Safety Session")
+  originLat              Float?
+  originLng              Float?
+  destinationLabel       String        @default("Not specified")
+  destinationLat         Float?
+  destinationLng         Float?
+  travelMode             TravelMode    @default(WALKING)
+  status                 JourneyStatus @default(ACTIVE)
+  selectedRouteId        String?
+  checkInIntervalSeconds Int           @default(300)
+  gracePeriodSeconds     Int           @default(60)
+  startedAt              DateTime      @default(now())
+  nextCheckInDueAt       DateTime?
+  checkInPendingSince    DateTime?
+  graceExpiresAt         DateTime?
+  lastCheckInAt          DateTime?
+  completedAt            DateTime?
+  cancelledAt            DateTime?
+  isSimulated            Boolean       @default(false)
+  createdAt              DateTime      @default(now())
+  updatedAt              DateTime      @updatedAt
+
+  session         SafetySession     @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  routes          Route[]
+  locations       JourneyLocation[]
+  checkIns        SafetyCheckIn[]
+  emergencyAlerts EmergencyAlert[]
+  notifications   Notification[]
+
+  @@index([sessionId, status])
+  @@index([status, nextCheckInDueAt])
+  @@index([status, graceExpiresAt])
+}
+
+model JourneyLocation {
+  id             String         @id @default(cuid())
+  journeyId      String
+  lat            Float
+  lng            Float
+  accuracyMeters Float?
+  speed          Float?
+  heading        Float?
+  source         LocationSource @default(GPS)
+  recordedAt     DateTime       @default(now())
+
+  journey Journey @relation(fields: [journeyId], references: [id], onDelete: Cascade)
+
+  @@index([journeyId, recordedAt])
+}
+
+model Route {
+  id                   String             @id @default(cuid())
+  journeyId            String?
+  provider             String             @default("osrm")
+  routeIndex           Int
+  summary              String
+  travelMode           TravelMode         @default(WALKING)
+  distanceMeters       Float
+  durationSeconds      Float
+  geometryGeoJson      Json
+  safetyScore          Float?
+  riskLevel            RiskClassification @default(UNKNOWN)
+  confidence           String             @default("LOW")
+  highRiskSegments     Int                @default(0)
+  moderateRiskSegments Int                @default(0)
+  lowRiskSegments      Int                @default(0)
+  unknownRiskSegments  Int                @default(0)
+  reasonsJson          Json
+  isRecommended        Boolean            @default(false)
+  createdAt            DateTime           @default(now())
+
+  journey  Journey?       @relation(fields: [journeyId], references: [id], onDelete: Cascade)
+  segments RouteSegment[]
+
+  @@index([journeyId])
+}
+
+model RouteSegment {
+  id                  String             @id @default(cuid())
+  routeId             String
+  segmentIndex        Int
+  startLat            Float
+  startLng            Float
+  endLat              Float
+  endLng              Float
+  distanceMeters      Float
+  safetyScore         Float?
+  riskLevel           RiskClassification @default(UNKNOWN)
+  confidence          String             @default("LOW")
+  factorBreakdownJson Json
+  explanationsJson    Json
+
+  route Route @relation(fields: [routeId], references: [id], onDelete: Cascade)
+
+  @@index([routeId, segmentIndex])
+}
+
+model SafetyIncident {
+  id                     String             @id @default(cuid())
+  reporterSessionId      String?
+  category               IncidentCategory
+  locationLabel          String
+  lat                    Float
+  lng                    Float
+  approximateTime        DateTime
+  description            String
+  verificationStatus     VerificationStatus @default(PENDING)
+  duplicateOfId          String?
+  fingerprint            String
+  isDemo                 Boolean            @default(false)
+  reportPrivacyAnonymous Boolean            @default(true)
+  createdAt              DateTime           @default(now())
+  updatedAt              DateTime           @updatedAt
+
+  reporter    SafetySession?   @relation("IncidentReporter", fields: [reporterSessionId], references: [id], onDelete: SetNull)
+  duplicateOf SafetyIncident?  @relation("IncidentDuplicate", fields: [duplicateOfId], references: [id], onDelete: SetNull)
+  duplicates  SafetyIncident[] @relation("IncidentDuplicate")
+
+  @@index([lat, lng])
+  @@index([verificationStatus, isDemo])
+  @@index([fingerprint])
+  @@index([createdAt])
+}
+
+model SafetyCheckIn {
+  id             String        @id @default(cuid())
+  journeyId      String
+  sessionId      String
+  idempotencyKey String?
+  status         CheckInStatus
+  dueAt          DateTime?
+  respondedAt    DateTime?
+  lat            Float?
+  lng            Float?
+  note           String?
+  createdAt      DateTime      @default(now())
+
+  journey Journey          @relation(fields: [journeyId], references: [id], onDelete: Cascade)
+  session SafetySession    @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  alerts  EmergencyAlert[]
+
+  @@unique([journeyId, idempotencyKey])
+  @@index([journeyId, createdAt])
+}
+
+model EmergencyAlert {
+  id              String           @id @default(cuid())
+  journeyId       String
+  sessionId       String
+  checkInId       String?
+  triggerType     AlertTriggerType
+  eventKey        String           @unique
+  status          AlertStatus      @default(ACTIVE)
+  reason          String
+  triggeredAt     DateTime         @default(now())
+  resolvedAt      DateTime?
+  resolutionNotes String?
+  lastKnownLat    Float?
+  lastKnownLng    Float?
+  lastLocationAt  DateTime?
+  isSimulated     Boolean          @default(false)
+
+  journey       Journey        @relation(fields: [journeyId], references: [id], onDelete: Cascade)
+  session       SafetySession  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  checkIn       SafetyCheckIn? @relation(fields: [checkInId], references: [id], onDelete: SetNull)
+  notifications Notification[]
+
+  @@index([journeyId, status])
+  @@index([sessionId, triggeredAt])
+}
+
+model Notification {
+  id             String             @id @default(cuid())
+  alertId        String?
+  journeyId      String?
+  sessionId      String
+  recipientEmail String
+  subject        String
+  htmlBody       String
+  textBody       String
+  status         NotificationStatus @default(PENDING)
+  retryCount     Int                @default(0)
+  maxRetries     Int                @default(4)
+  nextRetryAt    DateTime?
+  sentAt         DateTime?
+  lastError      String?
+  idempotencyKey String             @unique
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+
+  alert    EmergencyAlert?               @relation(fields: [alertId], references: [id], onDelete: SetNull)
+  journey  Journey?                      @relation(fields: [journeyId], references: [id], onDelete: SetNull)
+  session  SafetySession                 @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  attempts NotificationDeliveryAttempt[]
+
+  @@index([status, nextRetryAt])
+  @@index([sessionId, createdAt])
+  @@index([alertId])
+}
+
+model NotificationDeliveryAttempt {
+  id                String                @id @default(cuid())
+  notificationId    String
+  attemptNumber     Int
+  status            DeliveryAttemptStatus
+  providerMessageId String?
+  errorMessage      String?
+  attemptedAt       DateTime              @default(now())
+
+  notification Notification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+
+  @@index([notificationId, attemptNumber])
+}
+
+model AuditLog {
+  id           String    @id @default(cuid())
+  sessionId    String?
+  actorType    ActorType @default(SESSION)
+  action       String
+  resourceType String
+  resourceId   String?
+  metadataJson Json?
+  ipAddress    String?
+  createdAt    DateTime  @default(now())
+
+  session SafetySession? @relation(fields: [sessionId], references: [id], onDelete: SetNull)
+
+  @@index([sessionId, createdAt])
+  @@index([resourceType, resourceId])
+}
