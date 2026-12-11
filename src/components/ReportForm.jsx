@@ -1,197 +1,241 @@
-import { useState, useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { Crosshair, MapPin, ShieldCheck } from 'lucide-react';
+import { apiRequest } from '../api/client';
 
-export default function ReportForm({
-  onAdd,
-  defaultLat,
-  defaultLng,
-  selectedLocation,
-  selectedStartLocation,
-  selectedEndLocation,
-}) {
-  const [type, setType] = useState('Harassment');
-  const [description, setDescription] = useState('');
-  const [lat, setLat] = useState(defaultLat || '');
-  const [lng, setLng] = useState(defaultLng || '');
+const CATEGORIES = [
+  { value: 'HARASSMENT', label: 'Harassment' },
+  { value: 'STALKING', label: 'Stalking' },
+  { value: 'SUSPICIOUS_ACTIVITY', label: 'Suspicious activity' },
+  { value: 'POOR_STREET_LIGHTING', label: 'Poor street lighting' },
+  { value: 'UNSAFE_ISOLATED_ROAD', label: 'Unsafe or isolated road' },
+  { value: 'ASSAULT', label: 'Assault' },
+  { value: 'OTHER', label: 'Other' },
+];
+
+export default function ReportForm({ selectedLocation, onSubmitted, onRequestMapPick }) {
+  const [category, setCategory] = useState('HARASSMENT');
   const [locationLabel, setLocationLabel] = useState('');
-  const [startLat, setStartLat] = useState(defaultLat || '');
-  const [startLng, setStartLng] = useState(defaultLng || '');
-  const [startLocationLabel, setStartLocationLabel] = useState('');
-  const [endLat, setEndLat] = useState('');
-  const [endLng, setEndLng] = useState('');
-  const [endLocationLabel, setEndLocationLabel] = useState('');
-
-  const fetchLocationLabel = async (coords, setLabel) => {
-    if (!coords || coords.lat == null || coords.lng == null) return;
-    try {
-      const response = await fetch(
-        `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${coords.lat}&lon=${coords.lng}`
-      );
-      if (!response.ok) return;
-      const data = await response.json();
-      const address = data.address || {};
-      const parts = [
-        address.road,
-        address.neighbourhood,
-        address.suburb,
-        address.village,
-        address.town,
-        address.city,
-        address.county,
-        address.state,
-        address.state_district,
-        address.region,
-        address.country,
-      ].filter(Boolean);
-      const label = parts.slice(0, 3).join(', ') || data.display_name;
-      setLabel(label || `${coords.lat}, ${coords.lng}`);
-    } catch (error) {
-      setLabel(`${coords.lat}, ${coords.lng}`);
-    }
-  };
+  const [lat, setLat] = useState('');
+  const [lng, setLng] = useState('');
+  const [approximateTime, setApproximateTime] = useState(() =>
+    new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16)
+  );
+  const [description, setDescription] = useState('');
+  const [anonymous, setAnonymous] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [feedback, setFeedback] = useState(null);
 
   useEffect(() => {
-    if (selectedLocation) {
-      setLat(String(selectedLocation.lat));
-      setLng(String(selectedLocation.lng));
-      fetchLocationLabel(selectedLocation, setLocationLabel);
-    }
+    if (!selectedLocation) return undefined;
+    let cancelled = false;
+    const coordStr = `${selectedLocation.lat.toFixed(5)}, ${selectedLocation.lng.toFixed(5)}`;
+    apiRequest(`/routes/geocode/reverse?lat=${selectedLocation.lat}&lng=${selectedLocation.lng}`)
+      .then((res) => {
+        if (cancelled) return;
+        setLat(String(selectedLocation.lat.toFixed(6)));
+        setLng(String(selectedLocation.lng.toFixed(6)));
+        setLocationLabel(res?.result?.label || coordStr);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setLat(String(selectedLocation.lat.toFixed(6)));
+        setLng(String(selectedLocation.lng.toFixed(6)));
+        setLocationLabel(coordStr);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [selectedLocation]);
 
-  useEffect(() => {
-    if (selectedStartLocation) {
-      setStartLat(String(selectedStartLocation.lat));
-      setStartLng(String(selectedStartLocation.lng));
-      fetchLocationLabel(selectedStartLocation, setStartLocationLabel);
-    }
-  }, [selectedStartLocation]);
-
-  useEffect(() => {
-    if (selectedEndLocation) {
-      setEndLat(String(selectedEndLocation.lat));
-      setEndLng(String(selectedEndLocation.lng));
-      fetchLocationLabel(selectedEndLocation, setEndLocationLabel);
-    }
-  }, [selectedEndLocation]);
-
-  const submit = (e) => {
-    e.preventDefault();
-    if (!lat || !lng || !type) return;
-    const typeIntensity = {
-      Harassment: 1.0,
-      Stalking: 0.95,
-      'Poor lighting': 0.7,
-      'Suspicious activity': 0.85,
-      Other: 0.5,
-    };
-
-    const report = {
-      id: Date.now(),
-      type,
-      description,
-      lat: parseFloat(lat),
-      lng: parseFloat(lng),
-      locationLabel: locationLabel || '',
-      startLat: startLat ? parseFloat(startLat) : null,
-      startLng: startLng ? parseFloat(startLng) : null,
-      startLocationLabel: startLocationLabel || '',
-      endLat: endLat ? parseFloat(endLat) : null,
-      endLng: endLng ? parseFloat(endLng) : null,
-      endLocationLabel: endLocationLabel || '',
-      intensity: typeIntensity[type] || 0.6,
-      createdAt: new Date().toISOString(),
-    };
-    onAdd(report);
-    setDescription('');
-    setLocationLabel('');
-    setStartLat(defaultLat || '');
-    setStartLng(defaultLng || '');
-    setStartLocationLabel('');
-    setEndLat('');
-    setEndLng('');
-    setEndLocationLabel('');
-  };
-
-  const useMyLocation = () => {
+  const useCurrentLocation = () => {
     if (!navigator.geolocation) {
-      alert('Geolocation is not supported by your browser');
+      setFeedback({ type: 'error', text: 'Geolocation is not supported by your browser.' });
       return;
     }
-
     navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        const { latitude, longitude } = pos.coords;
-        setLat(String(latitude));
-        setLng(String(longitude));
-        if (!startLat) {
-          setStartLat(String(latitude));
-          setStartLng(String(longitude));
+      async (pos) => {
+        const nextLat = pos.coords.latitude;
+        const nextLng = pos.coords.longitude;
+        setLat(String(nextLat.toFixed(6)));
+        setLng(String(nextLng.toFixed(6)));
+        try {
+          const res = await apiRequest(`/routes/geocode/reverse?lat=${nextLat}&lng=${nextLng}`);
+          setLocationLabel(res?.result?.label || `${nextLat.toFixed(5)}, ${nextLng.toFixed(5)}`);
+        } catch {
+          setLocationLabel(`${nextLat.toFixed(5)}, ${nextLng.toFixed(5)}`);
         }
       },
       (err) => {
-        console.warn('Geolocation error', err);
-        alert('Unable to get your location: ' + (err.message || err.code));
+        setFeedback({ type: 'error', text: `Location error: ${err.message}` });
       },
       { enableHighAccuracy: true, timeout: 10000 }
     );
   };
 
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setFeedback(null);
+
+    const parsedLat = Number(lat);
+    const parsedLng = Number(lng);
+    if (!Number.isFinite(parsedLat) || !Number.isFinite(parsedLng)) {
+      setFeedback({ type: 'error', text: 'Please select a location on the map or use your current location.' });
+      return;
+    }
+    if (description.trim().length < 5) {
+      setFeedback({ type: 'error', text: 'Please provide at least a short description (5+ characters).' });
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const res = await apiRequest('/incidents', {
+        method: 'POST',
+        body: {
+          category,
+          locationLabel: locationLabel.trim() || `${parsedLat.toFixed(5)}, ${parsedLng.toFixed(5)}`,
+          lat: parsedLat,
+          lng: parsedLng,
+          approximateTime: new Date(approximateTime).toISOString(),
+          description: description.trim(),
+          reportPrivacyAnonymous: anonymous,
+        },
+      });
+
+      setDescription('');
+      setFeedback({
+        type: 'success',
+        text: res.duplicateDetected
+          ? 'Report submitted as PENDING moderation. Note: a similar nearby report already exists and was linked to prevent score inflation.'
+          : 'Report submitted successfully with PENDING verification status.',
+      });
+      if (onSubmitted) onSubmitted(res.incident);
+    } catch (err) {
+      setFeedback({ type: 'error', text: err.message });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   return (
-    <form onSubmit={submit} className="report-form">
-      <label>Report Type</label>
-      <select value={type} onChange={(e) => setType(e.target.value)}>
-        <option>Harassment</option>
-        <option>Stalking</option>
-        <option>Poor lighting</option>
-        <option>Suspicious activity</option>
-        <option>Other</option>
-      </select>
+    <form onSubmit={handleSubmit} className="space-y-4">
+      <div>
+        <label className="block text-xs font-semibold text-slate-700 mb-1">Incident Category</label>
+        <select
+          value={category}
+          onChange={(e) => setCategory(e.target.value)}
+          className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:border-slate-900 focus:outline-none"
+        >
+          {CATEGORIES.map((c) => (
+            <option key={c.value} value={c.value}>
+              {c.label}
+            </option>
+          ))}
+        </select>
+      </div>
 
-      <label>Description (optional)</label>
-      <textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={3} />
-
-      <div style={{ display: 'grid', gap: 8 }}>
-        <div style={{ display: 'grid', gap: 8 }}>
-          <label>Location</label>
-          <div className="inline-grid">
-            <input value={lat} onChange={(e) => setLat(e.target.value)} placeholder="Latitude" />
-            <input value={lng} onChange={(e) => setLng(e.target.value)} placeholder="Longitude" />
-          </div>
-          <div className="helper">
-            {locationLabel ? locationLabel : 'Use map selection or enter coordinates manually.'}
-          </div>
+      <div>
+        <label className="block text-xs font-semibold text-slate-700 mb-1">Location Description</label>
+        <input
+          type="text"
+          value={locationLabel}
+          onChange={(e) => setLocationLabel(e.target.value)}
+          placeholder="Select on map or enter street/landmark"
+          className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-slate-900 focus:outline-none"
+        />
+        <div className="mt-2 grid grid-cols-2 gap-2">
+          <input
+            type="text"
+            value={lat}
+            onChange={(e) => setLat(e.target.value)}
+            placeholder="Latitude"
+            className="rounded-xl border border-slate-300 px-3 py-2 text-xs"
+          />
+          <input
+            type="text"
+            value={lng}
+            onChange={(e) => setLng(e.target.value)}
+            placeholder="Longitude"
+            className="rounded-xl border border-slate-300 px-3 py-2 text-xs"
+          />
         </div>
-        <div style={{ display: 'flex', alignItems: 'flex-end' }}>
-          <button type="button" onClick={useMyLocation} style={{ padding: '8px 10px', borderRadius: 8, background: '#06b6d4', color: '#fff', fontWeight: 700 }}>Use my location</button>
+        <div className="mt-2 flex flex-wrap gap-2">
+          {onRequestMapPick && (
+            <button
+              type="button"
+              onClick={onRequestMapPick}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+            >
+              <MapPin className="h-3.5 w-3.5" />
+              Pick on Map
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={useCurrentLocation}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+          >
+            <Crosshair className="h-3.5 w-3.5" />
+            Use My Location
+          </button>
         </div>
       </div>
 
-      <hr />
-      <div style={{ fontWeight: 700, color: '#334155' }}>Trip Details (optional)</div>
-      <div style={{ display: 'grid', gap: 8, marginTop: 6 }}>
-        <div>
-          <label>Start Location</label>
-          <div className="inline-grid">
-            <input value={startLat} onChange={(e) => setStartLat(e.target.value)} placeholder="Start lat" />
-            <input value={startLng} onChange={(e) => setStartLng(e.target.value)} placeholder="Start lng" />
-          </div>
-          <div className="helper">
-            {startLocationLabel ? startLocationLabel : 'Select on map or enter coordinates manually.'}
-          </div>
-        </div>
-        <div>
-          <label>End Location</label>
-          <div className="inline-grid">
-            <input value={endLat} onChange={(e) => setEndLat(e.target.value)} placeholder="End lat" />
-            <input value={endLng} onChange={(e) => setEndLng(e.target.value)} placeholder="End lng" />
-          </div>
-          <div className="helper">
-            {endLocationLabel ? endLocationLabel : 'Select on map or enter coordinates manually.'}
-          </div>
-        </div>
+      <div>
+        <label className="block text-xs font-semibold text-slate-700 mb-1">Approximate Incident Time</label>
+        <input
+          type="datetime-local"
+          value={approximateTime}
+          onChange={(e) => setApproximateTime(e.target.value)}
+          className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+        />
       </div>
 
-      <button type="submit" style={{ padding: '8px 10px', borderRadius: 8, background: '#7c3aed', color: '#fff', fontWeight: 700 }}>
-        Add Report
+      <div>
+        <label className="block text-xs font-semibold text-slate-700 mb-1">Description</label>
+        <textarea
+          rows={3}
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+          placeholder="Describe what made this area unsafe (avoid sharing personal identifying details)."
+          className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-slate-900 focus:outline-none"
+        />
+      </div>
+
+      <label className="flex items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700">
+        <input
+          type="checkbox"
+          checked={anonymous}
+          onChange={(e) => setAnonymous(e.target.checked)}
+          className="mt-0.5"
+        />
+        <span>
+          <strong className="flex items-center gap-1 text-slate-900">
+            <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
+            Privacy Protection Enabled
+          </strong>
+          Your identity is never exposed publicly on safety maps or report lists. Reports enter as Pending until reviewed by a moderator.
+        </span>
+      </label>
+
+      {feedback && (
+        <div
+          className={`rounded-xl p-3 text-xs font-medium ${
+            feedback.type === 'error'
+              ? 'border border-red-200 bg-red-50 text-red-800'
+              : 'border border-emerald-200 bg-emerald-50 text-emerald-800'
+          }`}
+        >
+          {feedback.text}
+        </div>
+      )}
+
+      <button
+        type="submit"
+        disabled={submitting}
+        className="w-full rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-bold text-white hover:bg-slate-800 disabled:opacity-50"
+      >
+        {submitting ? 'Submitting Report...' : 'Submit Safety Report'}
       </button>
     </form>
   );

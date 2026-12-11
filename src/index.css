@@ -1,17 +1,9 @@
+@import "tailwindcss";
+
 :root {
-  font-family: Inter, 'Segoe UI', Roboto, sans-serif;
-  line-height: 1.5;
-  font-weight: 400;
+  font-family: Inter, 'Segoe UI', Roboto, system-ui, sans-serif;
   color: #0f172a;
   background-color: #f8fafc;
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-}
-
-* {
-  box-sizing: border-box;
 }
 
 body {
@@ -20,20 +12,7 @@ body {
   min-height: 100vh;
 }
 
-#root {
-  min-height: 100vh;
-}
-
-h1 {
-  margin: 0;
-  font-size: 2.3rem;
-  color: #111827;
-}
-
-p {
-  margin: 0;
-}
-
-a {
-  color: inherit;
+.leaflet-container {
+  font-family: inherit;
+  z-index: 10;
 }
