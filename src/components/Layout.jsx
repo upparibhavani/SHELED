@@ -82,7 +82,9 @@ export default function Layout({ children, activeJourney, onOpenSos }) {
 
           <div className="flex items-center justify-between gap-2 rounded-xl bg-slate-900 p-2.5">
             <div className="min-w-0">
-              <div className="truncate text-xs font-semibold text-white">Anonymous Session</div>
+              <div className="truncate text-xs font-semibold text-white">
+                {session?.username || 'Signed-in User'}
+              </div>
               <div className="truncate text-[11px] font-mono text-slate-400">
                 {session?.id?.slice(0, 12)}…
               </div>
@@ -156,7 +158,7 @@ export default function Layout({ children, activeJourney, onOpenSos }) {
             className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-red-300"
           >
             <LogOut className="h-4 w-4" />
-            End Anonymous Session
+            Sign Out
           </button>
         </div>
       )}

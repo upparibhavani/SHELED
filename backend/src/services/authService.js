@@ -9,6 +9,12 @@ export function generateOpaqueToken(bytes = 32) {
   return crypto.randomBytes(bytes).toString('base64url');
 }
 
+function timingSafeEqualString(a, b) {
+  const hashA = crypto.createHash('sha256').update(String(a)).digest();
+  const hashB = crypto.createHash('sha256').update(String(b)).digest();
+  return crypto.timingSafeEqual(hashA, hashB);
+}
+
 function getJwtSecretOrThrow(cfg = config) {
   if (!cfg.jwt.secret || cfg.jwt.secret.includes('replace-with')) {
     throw new ConfigurationError(
@@ -18,13 +24,25 @@ function getJwtSecretOrThrow(cfg = config) {
   return cfg.jwt.secret;
 }
 
+export function verifyLoginCredentials(username, password, cfg = config) {
+  if (!cfg.auth.isConfigured) {
+    throw new ConfigurationError(
+      'Login credentials (APP_LOGIN_USERNAME / APP_LOGIN_PASSWORD) are not configured on the server.'
+    );
+  }
+
+  const userOk = timingSafeEqualString(username, cfg.auth.username);
+  const passOk = timingSafeEqualString(password, cfg.auth.password);
+  return userOk && passOk;
+}
+
 export function signSessionJwt(session, cfg = config) {
   const secret = getJwtSecretOrThrow(cfg);
   return jwt.sign(
     {
       sid: session.sessionTokenId,
       sessionId: session.id,
-      anonymous: true,
+      ...(session.username ? { username: session.username } : { anonymous: true }),
     },
     secret,
     {
@@ -65,7 +83,7 @@ export function decodeAndVerifyJwt(token, cfg = config) {
 }
 
 export async function createAnonymousSession(
-  { userAgent = null, ipAddress = null } = {},
+  { userAgent = null, ipAddress = null, username = null } = {},
   cfg = config
 ) {
   getJwtSecretOrThrow(cfg);
@@ -77,6 +95,7 @@ export async function createAnonymousSession(
   const session = await prisma.safetySession.create({
     data: {
       sessionTokenId,
+      username,
       status: 'ACTIVE',
       userAgent: userAgent ? String(userAgent).slice(0, 255) : null,
       ipAddress: ipAddress ? String(ipAddress).slice(0, 64) : null,
@@ -89,9 +108,10 @@ export async function createAnonymousSession(
   await recordAuditLog({
     sessionId: session.id,
     actorType: 'SESSION',
-    action: 'ANONYMOUS_SESSION_STARTED',
+    action: username ? 'AUTH_LOGIN_SUCCESS' : 'ANONYMOUS_SESSION_STARTED',
     resourceType: 'SafetySession',
     resourceId: session.id,
+    metadata: username ? { username } : undefined,
     ipAddress,
   });
 
@@ -144,7 +164,7 @@ export async function terminateSession(sessionId, ipAddress = null) {
     await recordAuditLog({
       sessionId,
       actorType: 'SESSION',
-      action: 'ANONYMOUS_SESSION_TERMINATED',
+      action: 'SESSION_TERMINATED',
       resourceType: 'SafetySession',
       resourceId: sessionId,
       ipAddress,

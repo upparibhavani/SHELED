@@ -26,9 +26,11 @@ export const openApiSpec = {
     '/health': {
       get: { summary: 'Health & Integration Readiness Check', security: [], responses: { 200: { description: 'Service healthy' } } },
     },
+    '/auth/login': {
+      post: { summary: 'Authenticate with configured username and password to start a JWT session', security: [], responses: { 200: { description: 'Authenticated session started' }, 401: { description: 'Invalid credentials' } } },
+    },
     '/auth/session': {
-      post: { summary: 'Create an anonymous JWT safety session immediately', security: [], responses: { 201: { description: 'Anonymous session started' } } },
-      delete: { summary: 'Terminate active anonymous safety session', responses: { 200: { description: 'Session terminated' } } },
+      delete: { summary: 'Terminate active JWT safety session', responses: { 200: { description: 'Session terminated' } } },
     },
     '/auth/me': {
       get: { summary: 'Get active anonymous session metadata & check-in defaults', responses: { 200: { description: 'Session metadata' }, 401: { description: 'Unauthorized' } } },

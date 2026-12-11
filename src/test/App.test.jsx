@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import SessionStartPage from '../pages/SessionStartPage';
+import LoginPage from '../pages/LoginPage';
 import DashboardPage from '../pages/DashboardPage';
 import LiveJourneyPage from '../pages/LiveJourneyPage';
 import MapView from '../components/MapView';
@@ -31,30 +31,30 @@ describe('SHEILD Frontend — Anonymous Session & 5-Minute Safety Check-in', () 
     vi.restoreAllMocks();
   });
 
-  it('renders immediate anonymous session start page with no Google login or passwords', async () => {
-    const startSession = vi.fn(async () => ({ id: 'sess-1' }));
+  it('renders login page and submits username/password credentials to navigate to dashboard', async () => {
+    const login = vi.fn(async () => ({ id: 'sess-1', username: 'test-user' }));
     render(
       <MemoryRouter>
         <AuthContext.Provider
           value={{
             session: null,
-            startSession,
+            login,
             health: { integrations: { emailWarning: null } },
             loading: false,
           }}
         >
-          <SessionStartPage />
+          <LoginPage />
         </AuthContext.Provider>
       </MemoryRouter>
     );
 
     expect(screen.getByText('SHEILD')).toBeInTheDocument();
-    expect(screen.queryByText(/sign in with google/i)).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/Username/i), { target: { value: 'test-user' } });
+    fireEvent.change(screen.getByLabelText(/Password/i), { target: { value: 'TestPassword!1' } });
+    fireEvent.click(screen.getByRole('button', { name: /Sign In to Dashboard/i }));
 
-    const startBtn = screen.getByRole('button', { name: /Start Safety Session Now/i });
-    fireEvent.click(startBtn);
     await waitFor(() => {
-      expect(startSession).toHaveBeenCalledTimes(1);
+      expect(login).toHaveBeenCalledWith('test-user', 'TestPassword!1');
     });
   });
 
