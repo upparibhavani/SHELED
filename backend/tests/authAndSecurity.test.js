@@ -13,9 +13,21 @@ import {
 describe('Anonymous JWT Session Authentication & Security Isolation', () => {
   let app;
 
+  const originalAuth = { ...config.auth };
+
   beforeAll(() => {
     process.env.NODE_ENV = 'test';
+    config.auth = {
+      username: 'test-user',
+      password: 'TestPassword!1',
+      isConfigured: true,
+    };
     app = createApp();
+  });
+
+  afterAll(async () => {
+    config.auth = originalAuth;
+    await prisma.$disconnect();
   });
 
   beforeEach(async () => {
@@ -33,14 +45,20 @@ describe('Anonymous JWT Session Authentication & Security Isolation', () => {
   });
 
   afterAll(async () => {
-    await prisma.$disconnect();
+    // disconnect handled above
   });
 
-  it('1 & 2. creates an anonymous session immediately and issues a valid signed JWT with required claims', async () => {
-    const res = await request(app).post('/api/auth/session');
-    expect(res.status).toBe(201);
-    expect(res.body.session.anonymous).toBe(true);
-    expect(res.body.session.identityVerified).toBe(false);
+  it('1 & 2. authenticates valid username/password, rejects invalid credentials, and issues a valid signed JWT', async () => {
+    const badRes = await request(app)
+      .post('/api/auth/login')
+      .send({ username: 'test-user', password: 'wrong-password' });
+    expect(badRes.status).toBe(401);
+
+    const res = await request(app)
+      .post('/api/auth/login')
+      .send({ username: 'test-user', password: 'TestPassword!1' });
+    expect(res.status).toBe(200);
+    expect(res.body.session.username).toBe('test-user');
     expect(res.body.session.status).toBe('ACTIVE');
 
     const cookies = res.headers['set-cookie'] || [];
@@ -51,6 +69,7 @@ describe('Anonymous JWT Session Authentication & Security Isolation', () => {
     const rawJwt = jwtCookie.split(';')[0].split('=')[1];
     const payload = decodeAndVerifyJwt(rawJwt);
     expect(payload.sessionId).toBe(res.body.session.id);
+    expect(payload.username).toBe('test-user');
     expect(payload.iss).toBe(config.jwt.issuer);
     expect(payload.aud).toBe(config.jwt.audience);
     expect(payload.iat).toBeTypeOf('number');

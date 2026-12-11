@@ -92,6 +92,7 @@ enum ActorType {
 model SafetySession {
   id             String        @id @default(cuid())
   sessionTokenId String        @unique
+  username       String?
   status         SessionStatus @default(ACTIVE)
   userAgent      String?
   ipAddress      String?

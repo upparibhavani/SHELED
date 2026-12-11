@@ -44,8 +44,11 @@ export function AuthProvider({ children }) {
     })();
   }, [loadSession]);
 
-  const startSession = useCallback(async () => {
-    const res = await apiRequest('/auth/session', { method: 'POST' });
+  const login = useCallback(async (username, password) => {
+    const res = await apiRequest('/auth/login', {
+      method: 'POST',
+      body: { username, password },
+    });
     setSession(res.session);
     if (res.checkInDefaults) setCheckInDefaults(res.checkInDefaults);
     return res.session;
@@ -67,7 +70,7 @@ export function AuthProvider({ children }) {
         health,
         loading,
         refreshSession: loadSession,
-        startSession,
+        login,
         terminateSession,
       }}
     >

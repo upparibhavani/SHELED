@@ -88,7 +88,8 @@ export default function DashboardPage({ activeJourney, setActiveJourney, onOpenS
           <div className="space-y-1.5">
             <div className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-semibold">
               <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
-              Anonymous Session: <span className="font-mono">{session?.id?.slice(0, 12)}…</span>
+              Signed in as <strong>{session?.username || 'User'}</strong> • Session:{' '}
+              <span className="font-mono">{session?.id?.slice(0, 12)}…</span>
             </div>
             <h1 className="text-2xl font-extrabold tracking-tight">
               SHEILD 5-Minute Safety Confirmation
@@ -199,7 +200,7 @@ export default function DashboardPage({ activeJourney, setActiveJourney, onOpenS
             <p className="text-sm text-slate-500">Loading journeys...</p>
           ) : recentJourneys.length === 0 ? (
             <div className="rounded-xl bg-slate-50 p-4 text-sm text-slate-600">
-              No journeys recorded in this anonymous session yet.
+              No journeys recorded in this session yet.
             </div>
           ) : (
             <ul className="space-y-2.5">

@@ -50,6 +50,8 @@ export function loadConfig() {
 
   const jwtSecret = process.env.JWT_SECRET || '';
   const jwtExpiresIn = process.env.JWT_EXPIRES_IN || '24h';
+  const loginUsername = (process.env.APP_LOGIN_USERNAME || '').trim();
+  const loginPassword = process.env.APP_LOGIN_PASSWORD || '';
 
   const smtpHost = process.env.SMTP_HOST || '';
   const smtpPort = parseNumber(process.env.SMTP_PORT, 587);
@@ -82,6 +84,15 @@ export function loadConfig() {
       csrfCookieName: process.env.CSRF_COOKIE_NAME || 'sheild_csrf',
       cookieSecure: parseBool(process.env.COOKIE_SECURE, isProduction),
       isConfigured: Boolean(jwtSecret && !jwtSecret.includes('replace-with')),
+    },
+    auth: {
+      username: loginUsername,
+      password: loginPassword,
+      isConfigured: Boolean(
+        loginUsername &&
+          loginPassword &&
+          !loginPassword.includes('replace-with')
+      ),
     },
     safetyAlertEmail,
     safetyAlertEmailConfigured: Boolean(safetyAlertEmail && safetyAlertEmail.includes('@')),

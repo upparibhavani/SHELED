@@ -5,7 +5,7 @@ import { useAuth } from './context/useAuth';
 import { apiRequest } from './api/client';
 import Layout from './components/Layout';
 import SosModal from './components/SosModal';
-import SessionStartPage from './pages/SessionStartPage';
+import LoginPage from './pages/LoginPage';
 import DashboardPage from './pages/DashboardPage';
 import PlanJourneyPage from './pages/PlanJourneyPage';
 import LiveJourneyPage from './pages/LiveJourneyPage';
@@ -50,8 +50,8 @@ function AppRoutes() {
   if (!session) {
     return (
       <Routes>
-        <Route path="/" element={<SessionStartPage />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
     );
   }
